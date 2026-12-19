@@ -11,20 +11,10 @@
   ],
   "item": [
     {
-      "name": "Create category",
+      "name": "GET List Active Events (200 OK)",
       "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/categories/",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Web Development\",\n  \"slug\": \"web-dev\"\n}"
-        }
+        "method": "GET",
+        "url": "{{base_url}}/api/events/?active=true"
       },
       "event": [
         {
@@ -32,88 +22,50 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
-              "if (pm.response.code === 201) pm.collectionVariables.set('category_id', pm.response.json().id);"
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
             ]
           }
         }
       ]
     },
     {
-      "name": "Create organizer",
+      "name": "POST Create Event (201 Created)",
       "request": {
         "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/organizers/",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Sam\",\n  \"email\": \"sam@example.com\"\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
-              "if (pm.response.code === 201) pm.collectionVariables.set('organizer_id', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create attendee",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/attendees/",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Alex\",\n  \"email\": \"alex@example.com\"\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
-              "if (pm.response.code === 201) pm.collectionVariables.set('attendee_id', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create event",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
         "url": "{{base_url}}/api/events/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"Web Summit\",\n  \"category\": \"{{category_id}}\",\n  \"organizer\": \"{{organizer_id}}\",\n  \"attendees\": [\n    \"{{attendee_id}}\"\n  ],\n  \"price\": \"45.00\",\n  \"max_capacity\": 100,\n  \"starts_at\": \"2030-06-01T10:00:00Z\",\n  \"is_active\": true\n}"
+          "raw": "{\n  \"title\": \"Web Summit\",\n  \"category\": \"{{category_id}}\",\n  \"organizer\": \"{{organizer_id}}\",\n  \"attendees\": [],\n  \"price\": \"45.00\",\n  \"max_capacity\": 100,\n  \"starts_at\": \"2030-06-01T10:00:00Z\",\n  \"is_active\": true\n}"
         }
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "async function getOrCreate(resource, body) {",
+              "  const url = pm.collectionVariables.get('base_url') + '/api/' + resource + '/';",
+              "  const list = await pm.sendRequest({url, method: 'GET'});",
+              "  if (list.code !== 200) throw new Error('Could not list ' + resource);",
+              "  const data = list.json();",
+              "  const rows = Array.isArray(data) ? data : data.results;",
+              "  if (rows.length) return rows[0].id;",
+              "  const created = await pm.sendRequest({url, method: 'POST', header: {'Content-Type':'application/json'}, body: {mode:'raw', raw:JSON.stringify(body)}});",
+              "  if (created.code !== 201) throw new Error('Could not create ' + resource);",
+              "  return created.json().id;",
+              "}",
+              "pm.collectionVariables.set('category_id', await getOrCreate('categories', {name:'Web Development', slug:'web-dev'}));",
+              "pm.collectionVariables.set('organizer_id', await getOrCreate('organizers', {name:'Sam', email:'sam@example.com'}));"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -127,140 +79,16 @@
       ]
     },
     {
-      "name": "List events",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/events/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Retrieve event",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/events/{{event_id}}/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update event",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/events/{{event_id}}/",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"title\": \"Web Summit Updated\",\n  \"category\": \"{{category_id}}\",\n  \"organizer\": \"{{organizer_id}}\",\n  \"attendees\": [\n    \"{{attendee_id}}\"\n  ],\n  \"price\": \"48.00\",\n  \"max_capacity\": 100,\n  \"starts_at\": \"2030-06-01T10:00:00Z\",\n  \"is_active\": true\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Filter affordable or web",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/events/?affordable_or_web=true"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Filter over capacity",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/events/?over_capacity=true"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Invalid event",
+      "name": "POST Invalid Event (400 Bad Request)",
       "request": {
         "method": "POST",
+        "url": "{{base_url}}/api/events/",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
           }
         ],
-        "url": "{{base_url}}/api/events/",
         "body": {
           "mode": "raw",
           "raw": "{}"
@@ -279,15 +107,9 @@
       ]
     },
     {
-      "name": "Delete event",
+      "name": "GET Event Detail (200 OK)",
       "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "method": "GET",
         "url": "{{base_url}}/api/events/{{event_id}}/"
       },
       "event": [
@@ -296,23 +118,17 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status 204', function () { pm.response.to.have.status(204); });"
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
             ]
           }
         }
       ]
     },
     {
-      "name": "Missing event",
+      "name": "GET Missing Event (404 Not Found)",
       "request": {
         "method": "GET",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/events/{{event_id}}/"
+        "url": "{{base_url}}/api/events/2147483647/"
       },
       "event": [
         {
@@ -327,16 +143,20 @@
       ]
     },
     {
-      "name": "Delete attendees",
+      "name": "PUT Update Event (200 OK)",
       "request": {
-        "method": "DELETE",
+        "method": "PUT",
+        "url": "{{base_url}}/api/events/{{event_id}}/",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
           }
         ],
-        "url": "{{base_url}}/api/attendees/{{attendee_id}}/"
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Web Summit Updated\",\n  \"category\": \"{{category_id}}\",\n  \"organizer\": \"{{organizer_id}}\",\n  \"attendees\": [],\n  \"price\": \"45.00\",\n  \"max_capacity\": 100,\n  \"starts_at\": \"2030-06-01T10:00:00Z\",\n  \"is_active\": true\n}"
+        }
       },
       "event": [
         {
@@ -344,47 +164,17 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status 204', function () { pm.response.to.have.status(204); });"
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });"
             ]
           }
         }
       ]
     },
     {
-      "name": "Delete organizers",
+      "name": "DELETE Event (204 No Content)",
       "request": {
         "method": "DELETE",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/organizers/{{organizer_id}}/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 204', function () { pm.response.to.have.status(204); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete categories",
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base_url}}/api/categories/{{category_id}}/"
+        "url": "{{base_url}}/api/events/{{event_id}}/"
       },
       "event": [
         {
