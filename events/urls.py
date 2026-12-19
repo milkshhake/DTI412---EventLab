@@ -1,0 +1,9 @@
+from rest_framework.routers import DefaultRouter
+from .views import CategoryViewSet, OrganizerViewSet, AttendeeViewSet, EventViewSet
+
+router = DefaultRouter()
+router.register("categories", CategoryViewSet)
+router.register("organizers", OrganizerViewSet)
+router.register("attendees", AttendeeViewSet)
+router.register("events", EventViewSet, basename="event")
+urlpatterns = router.urls
